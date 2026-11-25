@@ -1,67 +1,25 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: dr-demo
-  labels:
-    app: dr-demo
+  name: test-pod
 spec:
   replicas: 1
-  strategy:
-    type: Recreate
   selector:
     matchLabels:
-      app: dr-demo
+      app: test-pod
   template:
     metadata:
       labels:
-        app: dr-demo
+        app: test-pod
     spec:
-      automountServiceAccountToken: false
-      terminationGracePeriodSeconds: 15
-      securityContext:
-        runAsNonRoot: true
-        seccompProfile:
-          type: RuntimeDefault
       containers:
-        - name: writer
-          image: registry.access.redhat.com/ubi9/ubi:9.6
-          command: [/bin/bash, -ec]
-          args:
-            - |
-              umask 0002
-              trap 'exit 0' TERM INT
-              if [ ! -s identity ]; then
-                cat /proc/sys/kernel/random/uuid > identity.tmp
-                sync
-                mv identity.tmp identity
-                sync
-              fi
-              identity=$(cat identity)
-              session=$(cat /proc/sys/kernel/random/uuid)
-              echo "START identity=$identity session=$session pod=$HOSTNAME"
-              while true; do
-                printf '%s identity=%s session=%s pod=%s event=%s\n' \
-                  "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$identity" "$session" \
-                  "$HOSTNAME" "$(cat /proc/sys/kernel/random/uuid)" >> events.log
-                sync
-                tail -n 1 events.log
-                sleep 5 &
-                wait $!
-              done
-          securityContext:
-            allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: true
-            capabilities:
-              drop: [ALL]
-          resources:
-            requests:
-              cpu: 10m
-              memory: 32Mi
-            limits:
-              cpu: 100m
-              memory: 128Mi
-          readinessProbe:
-            exec:
-              command: [/bin/bash, -ec, 'test -s identity && test -s events.log']
-            initialDelaySeconds: 2
-            periodSeconds: 5
+      - name: busybox-container
+        image: busybox
+        resources:
+          limits:
+            cpu: 50m
+            memory: 100Mi
+          requests:
+            cpu: 10m
+            memory: 50Mi
+        command: ["sleep", "infinity"]
