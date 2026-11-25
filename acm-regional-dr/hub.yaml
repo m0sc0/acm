@@ -1,0 +1,73 @@
+# Aplicar en el HUB, después de reemplazar los tres valores REPLACE_*.
+# Este archivo debe quedar FUERA del git-path de la Subscription.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: dr-demo-acm
+---
+apiVersion: cluster.open-cluster-management.io/v1beta2
+kind: ManagedClusterSetBinding
+metadata:
+  name: REPLACE_CLUSTERSET
+  namespace: dr-demo-acm
+spec:
+  clusterSet: REPLACE_CLUSTERSET
+---
+apiVersion: cluster.open-cluster-management.io/v1beta1
+kind: Placement
+metadata:
+  name: dr-demo-placement
+  namespace: dr-demo-acm
+spec:
+  numberOfClusters: 1
+  clusterSets:
+    - REPLACE_CLUSTERSET
+  predicates:
+    - requiredClusterSelector:
+        labelSelector:
+          matchLabels:
+            name: REPLACE_PRIMARY_CLUSTER
+---
+apiVersion: apps.open-cluster-management.io/v1
+kind: Channel
+metadata:
+  name: dr-demo-git
+  namespace: dr-demo-acm
+spec:
+  type: Git
+  pathname: REPLACE_GIT_URL
+---
+apiVersion: apps.open-cluster-management.io/v1
+kind: Subscription
+metadata:
+  name: dr-demo-subscription
+  namespace: dr-demo-acm
+  labels:
+    app: dr-demo
+    app.kubernetes.io/part-of: dr-demo
+  annotations:
+    apps.open-cluster-management.io/git-branch: main
+    apps.open-cluster-management.io/git-path: acm-regional-dr/workload
+    apps.open-cluster-management.io/reconcile-option: merge
+spec:
+  channel: dr-demo-acm/dr-demo-git
+  placement:
+    placementRef:
+      name: dr-demo-placement
+      kind: Placement
+---
+apiVersion: app.k8s.io/v1beta1
+kind: Application
+metadata:
+  name: dr-demo
+  namespace: dr-demo-acm
+  annotations:
+    apps.open-cluster-management.io/subscriptions: dr-demo-acm/dr-demo-subscription
+spec:
+  componentKinds:
+    - group: apps.open-cluster-management.io
+      kind: Subscription
+  descriptor: {}
+  selector:
+    matchLabels:
+      app: dr-demo
