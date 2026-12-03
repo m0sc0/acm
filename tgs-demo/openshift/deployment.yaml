@@ -1,0 +1,99 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tgs-demo
+  labels:
+    app: tgs-demo
+    app.kubernetes.io/part-of: tgs-demo
+spec:
+  replicas: 3
+  revisionHistoryLimit: 5
+  minReadySeconds: 3
+  selector:
+    matchLabels:
+      app: tgs-demo
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app: tgs-demo
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: web
+          image: registry.access.redhat.com/ubi9/python-312:latest
+          imagePullPolicy: IfNotPresent
+          command: ["python3", "/opt/app-root/demo/server.py"]
+          env:
+            - name: APP_VERSION
+              value: v1
+            - name: PYTHONDONTWRITEBYTECODE
+              value: "1"
+            - name: PYTHONUNBUFFERED
+              value: "1"
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+          ports:
+            - name: http
+              containerPort: 8080
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 192Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 2
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 2
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+          volumeMounts:
+            - name: code
+              mountPath: /opt/app-root/demo
+              readOnly: true
+      volumes:
+        - name: code
+          configMap:
+            name: tgs-demo-code
+            items:
+              - key: server.py
+                path: server.py
+              - key: index.html
+                path: web/index.html
+              - key: style.css
+                path: web/style.css
+              - key: game.js
+                path: web/game.js
+              - key: app.js
+                path: web/app.js
+              - key: favicon.svg
+                path: web/favicon.svg
+              - key: tgs-logo.png
+                path: web/assets/tgs-logo.png
