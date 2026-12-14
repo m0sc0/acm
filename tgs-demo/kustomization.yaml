@@ -4,6 +4,7 @@ resources:
   - openshift/deployment.yaml
   - openshift/service.yaml
   - openshift/route.yaml
+  - openshift/route-dns.yaml
 configMapGenerator:
   - name: tgs-demo-code
     files:
